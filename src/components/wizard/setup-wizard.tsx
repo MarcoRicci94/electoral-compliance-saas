@@ -28,6 +28,7 @@ type SetupStatus = {
 type Props = {
   organizationId: string;
   campaignId: string;
+  registeredVoters: { count: number | null | undefined; source: string | null | undefined };
   initialStatus: SetupStatus;
   municipality: Municipality | null;
   answers: {
@@ -146,7 +147,8 @@ export function SetupWizard({
   campaignId,
   initialStatus,
   municipality,
-  answers
+  answers,
+  registeredVoters
 }: Props) {
   const router = useRouter();
   const base = `/api/v1/organizations/${organizationId}/campaigns/${campaignId}`;
@@ -239,6 +241,27 @@ export function SetupWizard({
   }
 
   const [ownSpending, setOwnSpending] = useState(answers?.expectsOwnSpending ?? false);
+  const [editingVoters, setEditingVoters] = useState(false);
+
+  async function saveVoters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    const form = new FormData(event.currentTarget);
+    try {
+      await call(`${base}/setup`, "POST", {
+        action: "SET_REGISTERED_VOTERS",
+        registeredVoters: Number(String(form.get("registeredVoters")).replace(/\D/g, "")),
+        source: String(form.get("source") ?? "")
+      });
+      setEditingVoters(false);
+      await refresh();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -276,12 +299,7 @@ export function SetupWizard({
                 Dato demografico non ancora verificato su fonte ufficiale.
               </p>
             )}
-            {selected.registeredVoters === null && (
-              <p className="mt-1 text-xs text-amber-800">
-                Elettori iscritti non disponibili: il limite di spesa non puo' ancora essere
-                calcolato.
-              </p>
-            )}
+
             <button
               className="mt-3 text-sm text-blue-800 underline"
               onClick={() => setSelected(null)}
@@ -289,6 +307,62 @@ export function SetupWizard({
             >
               Cambia comune
             </button>
+
+            <div className="mt-5 border-t pt-4">
+              <p className="text-sm font-medium">Elettori iscritti nelle liste</p>
+              <p className="mt-1 text-sm text-slate-600">
+                E&apos; il numero su cui si calcola il limite di spesa, e non coincide con la
+                popolazione. Lo trovi all&apos;ufficio elettorale del comune.
+              </p>
+              {typeof registeredVoters.count === "number" && !editingVoters ? (
+                <div className="mt-3">
+                  <p className="text-lg font-semibold">
+                    {numberFormat.format(registeredVoters.count)}
+                  </p>
+                  {registeredVoters.source && (
+                    <p className="mt-1 text-sm text-slate-600">Fonte: {registeredVoters.source}</p>
+                  )}
+                  <button
+                    className="mt-2 text-sm text-blue-800 underline"
+                    onClick={() => setEditingVoters(true)}
+                    type="button"
+                  >
+                    Correggi
+                  </button>
+                </div>
+              ) : (
+                <form className="mt-3 space-y-3" onSubmit={saveVoters}>
+                  <label className="block text-sm font-medium">
+                    Numero di elettori iscritti
+                    <input
+                      className="mt-1 w-full rounded border p-2 sm:w-48"
+                      defaultValue={registeredVoters.count ?? ""}
+                      inputMode="numeric"
+                      name="registeredVoters"
+                      placeholder="37431"
+                      required
+                    />
+                  </label>
+                  <label className="block text-sm font-medium">
+                    Da dove hai preso il numero
+                    <input
+                      className="mt-1 w-full rounded border p-2"
+                      defaultValue={registeredVoters.source ?? ""}
+                      name="source"
+                      placeholder="Ufficio elettorale del Comune, dato al 27/03/2027"
+                      required
+                    />
+                  </label>
+                  <button
+                    className="rounded bg-blue-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                    disabled={busy}
+                    type="submit"
+                  >
+                    Salva
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         ) : (
           <div>

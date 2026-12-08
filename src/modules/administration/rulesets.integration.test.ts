@@ -10,7 +10,7 @@ import {
   verifyLegalSource,
   verifyRuleParameter
 } from "@/modules/administration/rulesets";
-import { getCampaignCalculations } from "@/modules/rules/service";
+import { evaluateCampaign } from "@/modules/rules/service";
 
 /**
  * Percorso di attivazione di un ruleset, sul database reale.
@@ -316,13 +316,16 @@ describe("un ruleset di un'altra giurisdizione non si applica da solo", () => {
     });
     ids.unlinkedCampaignId = campaign.id;
 
-    const calculations = await getCampaignCalculations(
-      ids.adminId,
-      ids.organizationId,
-      campaign.id
-    );
-    expect(calculations.unavailableReason).toMatch(/Nessun insieme di regole/);
-    expect(calculations.notEvaluable).toEqual([]);
+    const evaluation = await evaluateCampaign(ids.adminId, ids.organizationId, campaign.id);
+    const applicate = evaluation.outcomes.map((outcome) => outcome.ruleCode);
+
+    /**
+     * L'asserzione non e' "nessuna regola": un ruleset nazionale attivo va
+     * ereditato, ed e' giusto che accada. L'asserzione e' che le regole di prova,
+     * che in questo momento sono attive su un'altra giurisdizione, non compaiano.
+     */
+    expect(applicate.filter((code) => code.startsWith("TEST-"))).toEqual([]);
+    expect(evaluation.provenance?.rulesetVersionId).not.toBe(ids.rulesetId);
   });
 });
 

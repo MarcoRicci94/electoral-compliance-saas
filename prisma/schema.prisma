@@ -359,6 +359,13 @@ model Campaign {
   municipality                    String?
   electionDate                    DateTime?            @map("election_date") @db.Date
   proclamationDate                DateTime?            @map("proclamation_date") @db.Date
+  /// Elettori iscritti nelle liste elettorali per questa consultazione. I limiti
+  /// di spesa comunali sono parametrati a questo numero e non alla popolazione:
+  /// sono due dati diversi, e l'anagrafica territoriale porta solo il secondo.
+  /// Lo inserisce l'utente indicando da dove lo ha preso.
+  registeredVoters                Int?                 @map("registered_voters")
+  registeredVotersSource          String?              @map("registered_voters_source")
+  registeredVotersReferenceDate   DateTime?            @map("registered_voters_reference_date") @db.Date
   setupCompletedAt                DateTime?            @map("setup_completed_at")
   mandataryRequirement            MandataryRequirement @default(UNKNOWN) @map("mandatary_requirement")
   mandataryRequirementRuleCode    String?              @map("mandatary_requirement_rule_code")

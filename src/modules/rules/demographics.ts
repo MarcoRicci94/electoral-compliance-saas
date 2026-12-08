@@ -16,7 +16,7 @@
  * l'altro quando manca.
  */
 
-export type DemographicSource = "ELECTION" | "TERRITORY" | "NONE";
+export type DemographicSource = "ELECTION" | "CAMPAIGN" | "TERRITORY" | "NONE";
 
 export type DemographicInput = {
   population?: number | null;
@@ -37,12 +37,23 @@ function usable(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+/**
+ * Ordine di precedenza, dal piu' specifico al piu' generico:
+ *
+ * - `ELECTION`: dati ufficiali della singola consultazione;
+ * - `CAMPAIGN`: numero inserito dall'utente per la propria consultazione, con
+ *   l'indicazione della fonte. Piu' specifico dell'anagrafica generale, perche'
+ *   gli elettori iscritti cambiano a ogni tornata;
+ * - `TERRITORY`: anagrafica territoriale, che porta la popolazione residente.
+ */
 export function resolveDemographics(
   election: DemographicInput,
+  campaign: DemographicInput,
   territory: DemographicInput
 ): Demographics {
   const candidates: { source: DemographicSource; data: DemographicInput }[] = [
     { source: "ELECTION", data: election },
+    { source: "CAMPAIGN", data: campaign },
     { source: "TERRITORY", data: territory }
   ];
 

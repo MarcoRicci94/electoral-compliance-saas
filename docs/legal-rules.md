@@ -1,5 +1,17 @@
 # Initial legal-rule policy
 
+## Stato al 8 dicembre 2026
+
+Il ruleset **Comunali** e' stato attivato dopo una verifica svolta
+dall'assistente Claude, non da un avvocato: vedi
+[verifica-normativa-2026-12-08.md](verifica-normativa-2026-12-08.md) per fonti,
+esiti e lacune. Tre regole e un parametro restano inattivi perche' non
+riscontrati. Il ruleset **Politiche** resta interamente in bozza.
+
+Il riscontro si fonda su un testo consolidato di editore privato, perche'
+Normattiva e la Gazzetta Ufficiale non si sono lasciate leggere. Prima della
+vendita va rifatto su fonte ufficiale da un professionista.
+
 ## Status of this document
 
 The supplied requirements define rule codes and expected behaviour, not verified statutory values. Until a qualified reviewer links each active rule to an official, effective `LegalSource`, its status is `LEGAL_REVIEW_REQUIRED`. No numeric threshold or interpretation in this document is treated as production legal advice.

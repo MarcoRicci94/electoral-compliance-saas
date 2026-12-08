@@ -5,7 +5,8 @@ import {
   completeSetup,
   getSetupStatus,
   saveCampaignSetup,
-  setProclamationDate
+  setProclamationDate,
+  setRegisteredVoters
 } from "@/modules/campaigns/setup";
 
 const money = z.string().regex(/^\d+(\.\d{1,2})?$/, "importo non valido");
@@ -25,11 +26,19 @@ const proclamationSchema = z.object({
   proclamationDate: z.coerce.date()
 });
 
+const votersSchema = z.object({
+  action: z.literal("SET_REGISTERED_VOTERS"),
+  registeredVoters: z.coerce.number().int().min(0).max(10_000_000),
+  source: z.string().min(3).max(300),
+  referenceDate: z.coerce.date().optional()
+});
+
 const completeSchema = z.object({ action: z.literal("COMPLETE") });
 
 const bodySchema = z.discriminatedUnion("action", [
   answersSchema,
   proclamationSchema,
+  votersSchema,
   completeSchema
 ]);
 
@@ -60,6 +69,20 @@ export async function POST(request: Request, context: RouteContext) {
         campaignId,
         input
       );
+      return Response.json({
+        data: {
+          mandatary,
+          status: await getSetupStatus(session.userId, organizationId, campaignId)
+        }
+      });
+    }
+
+    if (input.action === "SET_REGISTERED_VOTERS") {
+      const mandatary = await setRegisteredVoters(session.userId, organizationId, campaignId, {
+        registeredVoters: input.registeredVoters,
+        source: input.source,
+        referenceDate: input.referenceDate
+      });
       return Response.json({
         data: {
           mandatary,

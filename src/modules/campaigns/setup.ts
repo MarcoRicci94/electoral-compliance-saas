@@ -334,3 +334,72 @@ export async function completeSetup(
 
   return getSetupStatus(actorUserId, organizationId, campaignId);
 }
+
+/**
+ * Registra gli elettori iscritti nelle liste per questa consultazione.
+ *
+ * E' il numero da cui escono i limiti di spesa comunali, e non coincide con la
+ * popolazione residente che porta l'anagrafica territoriale. Viene chiesta
+ * anche la fonte: un numero da cui dipende un limite di legge, senza
+ * l'indicazione di dove e' stato preso, non e' verificabile da nessuno.
+ */
+export async function setRegisteredVoters(
+  actorUserId: string,
+  organizationId: string,
+  campaignId: string,
+  input: { registeredVoters: number; source: string; referenceDate?: Date }
+) {
+  await requireCampaignPermission(actorUserId, organizationId, campaignId, "campaign:manage");
+  await requireWriteEntitlement(organizationId);
+
+  if (!Number.isInteger(input.registeredVoters) || input.registeredVoters < 0)
+    throw new HttpError(
+      422,
+      "REGISTERED_VOTERS_INVALID",
+      "Indica il numero di elettori iscritti come numero intero."
+    );
+  if (input.source.trim().length < 3)
+    throw new HttpError(
+      422,
+      "REGISTERED_VOTERS_SOURCE_REQUIRED",
+      "Indica da dove hai preso il numero: serve a chi dovra' verificarlo."
+    );
+
+  const before = await prisma.campaign.findFirst({
+    where: { id: campaignId, organizationId },
+    select: { registeredVoters: true, registeredVotersSource: true }
+  });
+  if (!before) throw new HttpError(404, "CAMPAIGN_NOT_FOUND", "Campagna non trovata");
+
+  await prisma.$transaction(async (tx) => {
+    await tx.campaign.update({
+      where: { id: campaignId },
+      data: {
+        registeredVoters: input.registeredVoters,
+        registeredVotersSource: input.source.trim(),
+        registeredVotersReferenceDate: input.referenceDate ?? null
+      }
+    });
+    await tx.auditLog.create({
+      data: {
+        organizationId,
+        campaignId,
+        userId: actorUserId,
+        action: "CAMPAIGN_REGISTERED_VOTERS_SET",
+        entityType: "Campaign",
+        entityId: campaignId,
+        beforeJson: {
+          registeredVoters: before.registeredVoters,
+          source: before.registeredVotersSource
+        } as Prisma.InputJsonValue,
+        afterJson: {
+          registeredVoters: input.registeredVoters,
+          source: input.source.trim()
+        } as Prisma.InputJsonValue
+      }
+    });
+  });
+
+  /** Cambia la base dei limiti di spesa: le regole vanno rivalutate. */
+  return refreshMandataryRequirement(actorUserId, organizationId, campaignId);
+}

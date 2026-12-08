@@ -314,6 +314,18 @@ function assemble(
             isVerified: Boolean(election.sourceVerifiedAt)
           }
         : null,
+      /**
+       * Il numero inserito dall'utente non e' verificato da noi: lo dichiara lui
+       * indicando la fonte, e resta marcato come non verificato finche' qualcuno
+       * non lo riscontra.
+       */
+      campaign.registeredVoters !== null
+        ? {
+            population: null,
+            registeredVoters: campaign.registeredVoters,
+            isVerified: false
+          }
+        : null,
       territory
         ? {
             population: territory.population,

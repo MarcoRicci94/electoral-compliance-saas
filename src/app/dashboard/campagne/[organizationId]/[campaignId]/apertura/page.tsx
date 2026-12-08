@@ -66,6 +66,10 @@ export default async function SetupPage({
           }}
           municipality={municipality}
           organizationId={organizationId}
+          registeredVoters={{
+            count: campaign.registeredVoters,
+            source: campaign.registeredVotersSource
+          }}
         />
       </div>
     </DashboardShell>

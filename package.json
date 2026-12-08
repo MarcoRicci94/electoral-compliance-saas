@@ -25,6 +25,7 @@
     "db:seed:territories": "node scripts/seed-territories.mjs",
     "db:seed:plans": "node scripts/seed-plans.mjs",
     "admin:grant": "node scripts/grant-platform-role.mjs",
+    "account:create": "node scripts/create-account.mjs",
     "test:watch": "vitest --project unit --project rules"
   },
   "dependencies": {
