@@ -1,16 +1,14 @@
 import Link from "next/link";
 
-const navigation = [
-  { label: "Dashboard", href: "/dashboard" },
-  { label: "Cose da fare", href: "/dashboard/tasks" },
-  { label: "Campagna", href: "/dashboard/campaign" },
-  { label: "Finanze", href: "/dashboard/finance" },
-  { label: "Conto corrente", href: "/dashboard/banking" },
-  { label: "Documenti", href: "/dashboard/documents" },
-  { label: "Compliance", href: "/dashboard/compliance" },
-  { label: "Rendiconto", href: "/dashboard/reporting" },
-  { label: "Assistente", href: "/dashboard/assistant" }
-];
+/**
+ * Le voci si raggiungono dalla campagna, non dalla barra laterale: ogni schermata
+ * finanziaria appartiene a una campagna precisa e senza quella non ha senso.
+ * Le sezioni non ancora costruite restano dichiarate come tali invece di
+ * presentarsi come collegamenti che non portano da nessuna parte.
+ */
+const navigation = [{ label: "Le tue campagne", href: "/dashboard" }];
+
+const upcoming = ["Conto corrente", "Documenti", "Rendiconto", "Assistente"];
 
 export function DashboardShell({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -30,20 +28,16 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
             </Link>
           ))}
         </nav>
-        <nav
-          aria-label="Navigazione secondaria"
-          className="mt-8 border-t border-slate-700 pt-5 text-sm"
-        >
-          <a className="block px-3 py-2 hover:text-white" href="#">
-            Impostazioni
-          </a>
-          <a className="block px-3 py-2 hover:text-white" href="#">
-            Utenti
-          </a>
-          <a className="block px-3 py-2 hover:text-white" href="#">
-            Assistenza
-          </a>
-        </nav>
+        <div className="mt-8 border-t border-slate-700 pt-5">
+          <p className="px-3 text-xs tracking-wide text-slate-500 uppercase">In arrivo</p>
+          <ul className="mt-2 space-y-1 text-sm text-slate-500">
+            {upcoming.map((item) => (
+              <li className="px-3 py-1" key={item}>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
       </aside>
       <main className="p-5 md:p-10">{children}</main>
     </div>

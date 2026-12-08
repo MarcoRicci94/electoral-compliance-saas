@@ -96,21 +96,34 @@ Da fare in seguito:
 - Generazione del documento di nomina: oggi esiste solo una bozza di template.
 - Interfaccia del wizard: esistono i servizi e le rotte API, non le pagine.
 
-## Milestone 4 — finance (parziale)
+## Milestone 4 — finance (quasi completa)
 
 Fatto:
 
-- Creazione di contributi e spese con transazione e audit; riepilogo aggregato.
+- `Donor` e `Supplier` come anagrafiche riutilizzabili, legate all'organizzazione
+  che le compila. Prima erano tabelle comuni a tutti i clienti: l'elenco di chi
+  finanzia un candidato sarebbe stato visibile agli altri.
+- Aggregato per finanziatore e per anno solare, con l'autofinanziamento escluso
+  dalle erogazioni di terzi.
+- Tassonomia delle categorie di spesa, dichiarata come classificazione di
+  prodotto e non come fonte normativa.
+- Beni e servizi ricevuti, con il criterio di stima chiesto insieme al valore.
+- Pagamenti distinti dalle spese: residuo e stato visibili, pagamento superiore
+  all'importo rifiutato.
+- Limite di spesa letto dalle regole attive senza scrivere nulla; quando non e'
+  calcolabile la schermata dice perche'.
+- Schermata finanziaria con riepilogo, barra di utilizzo del limite ed elenchi.
 
 Da fare:
 
-- `Donor` e `Supplier` come anagrafiche riutilizzabili, con relativi servizi.
-- Aggregazione per finanziatore e periodo, come proiezione di dominio ricalcolata
-  transazionalmente.
-- Calcolo del limite di spesa tramite il motore di calcolo e i parametri versionati.
-- `CorporateContributionDetails`: requisiti documentali generati come finding.
-- `InKindContribution` ed `ExpenseAllocation`.
-- Obbligazioni residue e budget previsionale.
+- `ExpenseAllocation`: ripartizione di una spesa fra piu' candidati, prevista nel
+  modello ma senza servizi ne' interfaccia.
+- Documentazione dei contributi societari come requisito operativo collegato al
+  singolo contributo.
+- Budget previsionale e simulazione "se confermo queste spese".
+- Modifica e annullamento di una registrazione: oggi si inserisce soltanto.
+- La rivalutazione delle regole parte in modo sincrono a ogni scrittura
+  finanziaria e costa circa un secondo su database remoto. Va spostata su coda.
 
 ## Milestone 5–10
 

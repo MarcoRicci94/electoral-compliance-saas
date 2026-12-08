@@ -58,6 +58,24 @@ function toParameterValue(value: Prisma.JsonValue): string | number | undefined 
   return undefined;
 }
 
+/**
+ * Giurisdizione di base: l'unica che una campagna puo' ereditare senza averla
+ * chiesta. Le giurisdizioni regionali o locali, quando ci saranno, andranno
+ * agganciate esplicitamente alla campagna.
+ */
+export const BASE_JURISDICTION = "ITALY_BASE";
+
+/**
+ * Sceglie il ruleset da applicare.
+ *
+ * Il ripiego e' volutamente stretto: considera solo la giurisdizione di base.
+ * Senza questo vincolo bastava che esistesse un qualunque ruleset attivo per
+ * quel tipo di elezione perche' venisse applicato alle campagne reali, quale
+ * che fosse la giurisdizione: un insieme di regole creato per un'altra
+ * giurisdizione, o lasciato attivo da una prova, finiva per decidere la
+ * posizione di un candidato. Una campagna che deve usare altro lo dichiara
+ * agganciando il proprio `rulesetVersionId`.
+ */
 async function resolveRulesetVersion(
   campaign: { rulesetVersionId: string | null; electionType: ElectionType },
   evaluationDate: Date
@@ -67,6 +85,7 @@ async function resolveRulesetVersion(
 
   return prisma.rulesetVersion.findFirst({
     where: {
+      jurisdiction: BASE_JURISDICTION,
       electionType: campaign.electionType,
       status: RulesetStatus.ACTIVE,
       effectiveFrom: { lte: evaluationDate },
@@ -369,4 +388,76 @@ export async function testRuleset(
     loadParameters(rulesetVersionId)
   ]);
   return { ruleCount: rules.length, result: evaluateRules(rules, context, parameters) };
+}
+
+export type CampaignCalculations = {
+  /** Valori calcolati dalle regole attive, per codice. */
+  values: Record<string, { label: string; value: string; unit?: string }>;
+  /** Perche' non c'e' nulla da mostrare, quando non c'e' nulla. */
+  unavailableReason?: string;
+  /** Regole che non e' stato possibile valutare, con il motivo. */
+  notEvaluable: { ruleCode: string; message: string }[];
+};
+
+/**
+ * Calcoli della campagna, in sola lettura.
+ *
+ * Serve alle schermate che mostrano il limite di spesa: usa lo stesso valutatore
+ * del percorso autorevole ma non scrive nulla, cosi' aprire una pagina non
+ * produce rilievi ne' scadenze.
+ *
+ * Quando non c'e' un risultato lo dice, invece di restituire un valore vuoto che
+ * l'interfaccia mostrerebbe come zero. Un limite di spesa che appare come "0"
+ * oppure come "—" senza spiegazione e' peggio di un limite assente.
+ */
+export async function getCampaignCalculations(
+  actorUserId: string,
+  organizationId: string,
+  campaignId: string,
+  evaluationDate = new Date()
+): Promise<CampaignCalculations> {
+  await requireCampaignAccess(actorUserId, organizationId, campaignId);
+
+  const campaign = await prisma.campaign.findFirst({
+    where: { id: campaignId, organizationId },
+    select: { rulesetVersionId: true, electionType: true }
+  });
+  if (!campaign) throw new Error("RULE_EVALUATION_CAMPAIGN_NOT_FOUND");
+
+  const ruleset = await resolveRulesetVersion(campaign, evaluationDate);
+  if (!ruleset || ruleset.status !== RulesetStatus.ACTIVE)
+    return {
+      values: {},
+      notEvaluable: [],
+      unavailableReason:
+        "Nessun insieme di regole e' ancora attivo: finche' la normativa non viene verificata e attivata, il limite di spesa non viene calcolato."
+    };
+
+  const [rules, parameters] = await Promise.all([
+    loadRules(ruleset.id, evaluationDate),
+    loadParameters(ruleset.id)
+  ]);
+  const context = await buildCampaignContext(campaignId, organizationId, evaluationDate);
+  const result = evaluateRules(rules, context as unknown as Record<string, unknown>, parameters);
+
+  const values: CampaignCalculations["values"] = {};
+  for (const calculation of result.calculations)
+    values[calculation.code] = {
+      label: calculation.label,
+      value: calculation.value,
+      unit: calculation.unit
+    };
+
+  const notEvaluable = result.outcomes
+    .filter((outcome) => outcome.status === "NOT_EVALUABLE")
+    .map((outcome) => ({ ruleCode: outcome.ruleCode, message: outcome.message }));
+
+  return {
+    values,
+    notEvaluable,
+    unavailableReason:
+      Object.keys(values).length === 0
+        ? "Le regole attive non hanno prodotto alcun calcolo per questa campagna."
+        : undefined
+  };
 }

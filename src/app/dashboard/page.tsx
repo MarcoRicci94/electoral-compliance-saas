@@ -132,6 +132,12 @@ export default async function DashboardPage() {
                 <div className="mt-5 flex flex-wrap items-center gap-4">
                   <Link
                     className="rounded border px-4 py-2 text-sm font-medium"
+                    href={`/dashboard/campagne/${campaign.organizationId}/${campaign.id}/finanze`}
+                  >
+                    Finanze
+                  </Link>
+                  <Link
+                    className="rounded border px-4 py-2 text-sm font-medium"
                     href={`/dashboard/campagne/${campaign.organizationId}/${campaign.id}/apertura`}
                   >
                     {campaign.setupCompletedAt ? "Rivedi l'apertura" : "Continua l'apertura"}

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PlatformRole } from "@prisma/client";
+import { CampaignRole, MembershipStatus, OrganizationType, PlatformRole } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import {
@@ -10,6 +10,7 @@ import {
   verifyLegalSource,
   verifyRuleParameter
 } from "@/modules/administration/rulesets";
+import { getCampaignCalculations } from "@/modules/rules/service";
 
 /**
  * Percorso di attivazione di un ruleset, sul database reale.
@@ -27,7 +28,9 @@ const ids = {
   systemSourceId: "",
   ruleId: "",
   systemRuleId: "",
-  parameterId: ""
+  parameterId: "",
+  organizationId: "",
+  unlinkedCampaignId: ""
 };
 
 beforeAll(async () => {
@@ -55,6 +58,16 @@ beforeAll(async () => {
   ]);
   ids.adminId = admin.id;
   ids.outsiderId = outsider.id;
+
+  const organization = await prisma.organization.create({
+    data: {
+      name: `Org revisore ${suffix}`,
+      type: OrganizationType.INDIVIDUAL,
+      ownerUserId: admin.id,
+      members: { create: { userId: admin.id, role: "OWNER", status: MembershipStatus.ACTIVE } }
+    }
+  });
+  ids.organizationId = organization.id;
 
   const source = await prisma.legalSource.create({
     data: { sourceType: "LAW", title: `Legge di prova ${suffix}` }
@@ -121,6 +134,18 @@ afterAll(async () => {
   await prisma.auditLog.deleteMany({
     where: { userId: { in: [ids.adminId, ids.outsiderId].filter(Boolean) } }
   });
+  if (ids.unlinkedCampaignId) {
+    await prisma.complianceFinding.deleteMany({ where: { campaignId: ids.unlinkedCampaignId } });
+    await prisma.task.deleteMany({ where: { campaignId: ids.unlinkedCampaignId } });
+    await prisma.deadline.deleteMany({ where: { campaignId: ids.unlinkedCampaignId } });
+    await prisma.campaignMember.deleteMany({ where: { campaignId: ids.unlinkedCampaignId } });
+    await prisma.campaign.deleteMany({ where: { id: ids.unlinkedCampaignId } });
+  }
+  if (ids.organizationId) {
+    await prisma.auditLog.deleteMany({ where: { organizationId: ids.organizationId } });
+    await prisma.organizationMember.deleteMany({ where: { organizationId: ids.organizationId } });
+    await prisma.organization.deleteMany({ where: { id: ids.organizationId } });
+  }
   if (ids.rulesetId) await prisma.rulesetVersion.deleteMany({ where: { id: ids.rulesetId } });
   await prisma.legalSource.deleteMany({
     where: { id: { in: [ids.sourceId, ids.systemSourceId].filter(Boolean) } }
@@ -261,6 +286,43 @@ describe("correzione e verifica dei parametri", () => {
     });
     expect(resaved.verifiedAt).toBeInstanceOf(Date);
     expect(resaved.note).toBe("Nota aggiornata senza toccare il numero.");
+  });
+});
+
+describe("un ruleset di un'altra giurisdizione non si applica da solo", () => {
+  /**
+   * Regressione. Il ripiego sceglieva un qualunque ruleset attivo per quel tipo
+   * di elezione, senza guardare la giurisdizione: un insieme di regole creato
+   * per altro, o lasciato attivo da una prova, finiva per decidere la posizione
+   * di candidati reali. Questo test attiva proprio un ruleset di prova e
+   * verifica che una campagna che non lo ha agganciato non lo riceva.
+   */
+  it("una campagna senza ruleset agganciato non eredita quello di prova", async () => {
+    const campaign = await prisma.campaign.create({
+      data: {
+        organizationId: ids.organizationId,
+        name: `Campagna senza ruleset ${suffix}`,
+        electionType: "MUNICIPAL",
+        officeSought: "MUNICIPAL_COUNCILLOR",
+        members: {
+          create: {
+            userId: ids.adminId,
+            role: CampaignRole.CANDIDATE,
+            status: MembershipStatus.ACTIVE,
+            joinedAt: new Date()
+          }
+        }
+      }
+    });
+    ids.unlinkedCampaignId = campaign.id;
+
+    const calculations = await getCampaignCalculations(
+      ids.adminId,
+      ids.organizationId,
+      campaign.id
+    );
+    expect(calculations.unavailableReason).toMatch(/Nessun insieme di regole/);
+    expect(calculations.notEvaluable).toEqual([]);
   });
 });
 

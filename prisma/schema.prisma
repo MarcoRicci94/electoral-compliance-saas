@@ -321,6 +321,8 @@ model Organization {
   campaigns     Campaign[]
   auditEvents   AuditLog[]
   subscription  Subscription?
+  donors        Donor[]
+  suppliers     Supplier[]
 
   @@index([ownerUserId])
   @@map("organizations")
@@ -389,6 +391,11 @@ model Campaign {
 
 model Donor {
   id                  String               @id @default(cuid())
+  /// I finanziatori appartengono all'organizzazione che li ha registrati. Senza
+  /// questo vincolo l'anagrafica sarebbe comune a tutti i clienti, e l'elenco di
+  /// chi finanzia un candidato e' esattamente cio' che non deve attraversare i
+  /// confini fra un candidato e l'altro.
+  organizationId      String               @map("organization_id")
   type                DonorType
   firstName           String?              @map("first_name")
   lastName            String?              @map("last_name")
@@ -403,7 +410,10 @@ model Donor {
   updatedAt           DateTime             @updatedAt @map("updated_at")
   contributions       Contribution[]
   inKindContributions InKindContribution[] @relation("InKindProvider")
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  @@index([organizationId, lastName])
+  @@index([organizationId, companyName])
   @@index([taxCode])
   @@index([vatNumber])
   @@map("donors")
@@ -469,17 +479,21 @@ model InKindContribution {
 }
 
 model Supplier {
-  id        String    @id @default(cuid())
-  name      String
-  taxCode   String?   @map("tax_code")
-  vatNumber String?   @map("vat_number")
-  address   String?
-  email     String?
-  pec       String?
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  expenses  Expense[]
+  id             String       @id @default(cuid())
+  /// Stesso vincolo dei finanziatori: l'anagrafica fornitori e' di chi la compila.
+  organizationId String       @map("organization_id")
+  name           String
+  taxCode        String?      @map("tax_code")
+  vatNumber      String?      @map("vat_number")
+  address        String?
+  email          String?
+  pec            String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  expenses       Expense[]
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  @@index([organizationId, name])
   @@index([vatNumber])
   @@map("suppliers")
 }

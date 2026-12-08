@@ -172,7 +172,12 @@ beforeAll(async () => {
   });
 
   const donor = await prisma.donor.create({
-    data: { type: "INDIVIDUAL", firstName: "Amico", lastName: "Generoso" }
+    data: {
+      organizationId: organization.id,
+      type: "INDIVIDUAL",
+      firstName: "Amico",
+      lastName: "Generoso"
+    }
   });
   ids.donorId = donor.id;
 });
